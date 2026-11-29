@@ -19,7 +19,7 @@ detect_os() {
   case "$os" in
     Linux)  printf 'linux' ;;
     Darwin) printf 'macos' ;;
-    *)      fail "Unsupported OS: $os. Use npm (npm install -g @d0whc3r/node-gdrive) or Docker (d0whc3r/gdrive)." ;;
+    *)      fail "Unsupported OS: $os. Use Docker (d0whc3r/gdrive) or 'go install github.com/${REPO}/cmd/${BIN_NAME}@latest'." ;;
   esac
 }
 
@@ -28,7 +28,7 @@ detect_arch() {
   case "$arch" in
     x86_64|amd64)  printf 'x64' ;;
     arm64|aarch64) printf 'arm64' ;;
-    *)             fail "Unsupported architecture: $arch. Use npm (npm install -g @d0whc3r/node-gdrive) or Docker (d0whc3r/gdrive)." ;;
+    *)             fail "Unsupported architecture: $arch. Use Docker (d0whc3r/gdrive) or 'go install github.com/${REPO}/cmd/${BIN_NAME}@latest'." ;;
   esac
 }
 
@@ -36,8 +36,10 @@ resolve_asset() {
   target="${1}-${2}"
   case "$target" in
     linux-x64)   printf '%s-linux-x64' "$BIN_NAME" ;;
+    linux-arm64) printf '%s-linux-arm64' "$BIN_NAME" ;;
+    macos-x64)   printf '%s-macos-x64' "$BIN_NAME" ;;
     macos-arm64) printf '%s-macos-arm64' "$BIN_NAME" ;;
-    *)           fail "No prebuilt binary for ${target}. Available: linux-x64, macos-arm64, win-x64. Use npm (npm install -g @d0whc3r/node-gdrive) or Docker (d0whc3r/gdrive)." ;;
+    *)           fail "No prebuilt binary for ${target}. Available: linux-x64, linux-arm64, macos-x64, macos-arm64, win-x64, win-arm64." ;;
   esac
 }
 
