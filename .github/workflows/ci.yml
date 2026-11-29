@@ -14,113 +14,78 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
-          node-version: 26
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm format:check
-      - run: pnpm typecheck
-      - run: pnpm build:base
-      - run: pnpm test:coverage
-        env:
-          CI: true
+          go-version-file: go.mod
+          cache: true
+      - name: Vet
+        run: go vet ./...
+      - name: Lint
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: latest
+      - name: Unit tests
+        run: go test -race -coverprofile=coverage.out ./...
       - name: Integration tests (master push only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        run: pnpm test:integration
+        run: go test -tags=integration -v ./internal/drive
         env:
-          CI: true
+          CI: 'true'
           CREDENTIALS_JSON: ${{ secrets.CREDENTIALS_JSON }}
           DELETE_ALL_FILES: ${{ secrets.DELETE_ALL_FILES }}
           TOKEN_JSON: ${{ secrets.TOKEN_JSON }}
 
-  build-sea:
+  build-binaries:
     needs: verify
-    strategy:
-      matrix:
-        include:
-          - os: ubuntu-latest
-            artifact: node-gdrive-linux-x64
-            binary: node-gdrive
-          - os: macos-latest
-            artifact: node-gdrive-macos-arm64
-            binary: node-gdrive
-          - os: windows-latest
-            artifact: node-gdrive-win-x64.exe
-            binary: node-gdrive.exe
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build:sea
-      - name: Prepare release asset
-        shell: bash
-        run: |
-          mkdir -p release-assets
-          cp "${{ matrix.binary }}" "release-assets/${{ matrix.artifact }}"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ matrix.artifact }}
-          path: release-assets/${{ matrix.artifact }}
-
-  release:
-    needs: [verify, build-sea]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
-      id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build:base
-      - name: Download SEA binaries
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          path: release-assets
-          merge-multiple: true
-      - name: Semantic Release
-        run: pnpm semantic-release
-        env:
-          HUSKY: '0'
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          go-version-file: go.mod
+          cache: true
+      - name: Cross-compile all targets
+        run: |
+          mkdir -p dist
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            OS_LABEL="$GOOS"
+            [ "$GOOS" = "darwin" ] && OS_LABEL="macos"
+            [ "$GOOS" = "windows" ] && OS_LABEL="win"
+            ARCH_LABEL="$GOARCH"
+            [ "$GOARCH" = "amd64" ] && ARCH_LABEL="x64"
+            EXT=""
+            [ "$GOOS" = "windows" ] && EXT=".exe"
+            OUT="dist/node-gdrive-${OS_LABEL}-${ARCH_LABEL}${EXT}"
+            echo "Building ${OUT}..."
+            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" \
+              go build -trimpath -ldflags="-s -w -X main.version=ci" -o "$OUT" ./cmd/node-gdrive
+          done
+      - name: Smoke test Linux x64 binary
+        run: |
+          ./dist/node-gdrive-linux-x64 --version
+          ./dist/node-gdrive-linux-x64 --help
 
   docker-check:
     needs: verify
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
         with:
           context: .
+          target: slim
           load: true
           tags: d0whc3r/gdrive:ci-test
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Smoke test Docker slim image
         run: docker run --rm d0whc3r/gdrive:ci-test --help
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - uses: docker/build-push-action@v6
         with:
           context: .
           target: db
@@ -132,55 +97,3 @@ jobs:
         run: |
           docker run --rm d0whc3r/gdrive:ci-test-db --help
           docker run --rm --entrypoint sh d0whc3r/gdrive:ci-test-db -c "pg_dump --version && mariadb-dump --version && mongodump --version"
-
-  docker-publish:
-    needs: [verify, release]
-    if: always() && needs.verify.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.release.result == 'success'))
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: master
-      - name: Read version from package.json
-        id: version
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          MAJOR=$(echo "$VERSION" | cut -d. -f1)
-          MINOR=$(echo "$VERSION" | cut -d. -f1,2)
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "major=$MAJOR" >> "$GITHUB_OUTPUT"
-          echo "minor=$MINOR" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          target: slim
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            d0whc3r/gdrive:latest
-            d0whc3r/gdrive:v${{ steps.version.outputs.version }}
-            d0whc3r/gdrive:${{ steps.version.outputs.version }}
-            d0whc3r/gdrive:${{ steps.version.outputs.minor }}
-            d0whc3r/gdrive:${{ steps.version.outputs.major }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          target: db
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: |
-            d0whc3r/gdrive:db
-            d0whc3r/gdrive:v${{ steps.version.outputs.version }}-db
-            d0whc3r/gdrive:${{ steps.version.outputs.version }}-db
-            d0whc3r/gdrive:${{ steps.version.outputs.minor }}-db
-            d0whc3r/gdrive:${{ steps.version.outputs.major }}-db
-          cache-from: type=gha
-          cache-to: type=gha,mode=max

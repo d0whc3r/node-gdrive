@@ -1,15 +1,19 @@
-FROM node:26-trixie-slim AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26-trixie AS builder
 
-RUN npm install --ignore-scripts -g pnpm@12.16.1
+ARG TARGETOS=linux
+ARG TARGETARCH
+ARG VERSION=dev
 
-WORKDIR /app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json tsconfig.build.json vite.config.mts vite.cli.config.mts vite.sea.config.mts ./
-COPY scripts/ /app/scripts
-RUN pnpm install --frozen-lockfile --ignore-scripts
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
 
-COPY src/ /app/src
-COPY cli/ /app/cli
-RUN pnpm build
+COPY cmd/ ./cmd/
+COPY internal/ ./internal/
+
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" \
+    -o /out/node-gdrive ./cmd/node-gdrive
 
 FROM debian:trixie-slim AS base
 
@@ -23,7 +27,7 @@ RUN apt-get update && \
     mkdir -p /app/secrets && \
     chown -R appuser:appuser /app
 
-COPY --from=builder --chown=appuser:appuser /app/node-gdrive /app/node-gdrive
+COPY --from=builder --chown=appuser:appuser /out/node-gdrive /app/node-gdrive
 RUN chmod 0755 /app/node-gdrive
 
 WORKDIR /app
