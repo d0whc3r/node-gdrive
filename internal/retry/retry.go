@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cenkalti/backoff/v5"
+	"github.com/cenkalti/backoff/v7"
 	"google.golang.org/api/googleapi"
 )
 
@@ -73,7 +73,7 @@ func IsRetryable(err error) bool {
 	return false
 }
 
-// Do executes fn with exponential backoff retries for transient errors using cenkalti/backoff/v5.
+// Do executes fn with exponential backoff retries for transient errors using cenkalti/backoff/v7.
 func Do[T any](ctx context.Context, opts Options, fn func(context.Context) (T, error)) (T, error) {
 	maxRetries := opts.MaxRetries
 	if maxRetries == 0 {
