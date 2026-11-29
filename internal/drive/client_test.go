@@ -113,8 +113,7 @@ func TestClientFullOperations(t *testing.T) {
 	uploadedContent := make(map[string][]byte)
 	trashEmptied := false
 	createdFolders := 0
-	var filesStore []map[string]any
-	filesStore = []map[string]any{
+	filesStore := []map[string]any{
 		{
 			"id":          "old-1",
 			"name":        "old.txt",

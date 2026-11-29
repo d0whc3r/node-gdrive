@@ -13,7 +13,6 @@ import (
 	"github.com/d0whc3r/node-gdrive/internal/config"
 	"github.com/d0whc3r/node-gdrive/internal/drive"
 	_ "github.com/ncruces/go-sqlite3/driver"
-	_ "github.com/ncruces/go-sqlite3/embed"
 )
 
 type mockDrive struct {

@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	_ "github.com/ncruces/go-sqlite3/driver"
-	_ "github.com/ncruces/go-sqlite3/embed"
 )
 
 func installFakeBin(t *testing.T, dir, name, script string) string {
