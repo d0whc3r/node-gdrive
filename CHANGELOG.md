@@ -14,6 +14,23 @@
 
 * add native database backup providers for PostgreSQL, MySQL/MariaDB, MongoDB, and SQLite ([b624896](https://github.com/d0whc3r/node-gdrive/commit/b62489674517b841639275acbc77ab02013df612))
 
+## [4.0.0](https://github.com/d0whc3r/node-gdrive/compare/v3.7.0...v4.0.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* Drops the Node.js runtime, TypeScript/npm library exports, and npm package publishing. Distributes static Go binaries (linux/macos/windows x64+arm64) and multi-arch Docker images (d0whc3r/gdrive).
+
+### Features
+
+* rewrite node-gdrive in Go ([99b2545](https://github.com/d0whc3r/node-gdrive/commit/99b2545076108b6bff1199170ce3fa2680a5b9ee))
+
+
+### Bug Fixes
+
+* **deps:** replace modernc.org/sqlite with MIT-licensed ncruces/go-sqlite3 to resolve FOSSA license flags ([61b7b93](https://github.com/d0whc3r/node-gdrive/commit/61b7b932aef4a8580609a5b98e70fa8010992298))
+* harden edge cases, add buildinfo version fallback, Makefile, and expand test coverage ([ca7ac3d](https://github.com/d0whc3r/node-gdrive/commit/ca7ac3d0a4988a55acc545545cb18f3d75e03e15))
+
 ## [3.5.1](https://github.com/d0whc3r/node-gdrive/compare/v3.5.0...v3.5.1) (2026-11-26)
 
 
