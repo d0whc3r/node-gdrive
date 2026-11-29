@@ -69,7 +69,7 @@ func resolveMySQLConnection(opts DumpOptions, tag string) (mysqlConnection, erro
 			database = strings.TrimLeft(parsed.Path, "/")
 		}
 		if user == "" || database == "" {
-			return mysqlConnection{}, fmt.Errorf("%s Invalid MySQL/MariaDB URL: username and database name are required.", tag)
+			return mysqlConnection{}, fmt.Errorf("%s invalid MySQL/MariaDB URL: username and database name are required", tag)
 		}
 		return mysqlConnection{host: host, port: port, user: user, password: pw, database: database}, nil
 	}
@@ -103,7 +103,7 @@ func resolveMySQLConnection(opts DumpOptions, tag string) (mysqlConnection, erro
 	}
 
 	if user == "" || pw == "" || database == "" {
-		return mysqlConnection{}, fmt.Errorf("%s Missing required MySQL environment variables ($MYSQL_USER, $MYSQL_PASSWORD, $MYSQL_DATABASE, $MYSQL_HOST, $MYSQL_PORT) or --db-url.", tag)
+		return mysqlConnection{}, fmt.Errorf("%s missing required MySQL environment variables ($MYSQL_USER, $MYSQL_PASSWORD, $MYSQL_DATABASE, $MYSQL_HOST, $MYSQL_PORT) or --db-url", tag)
 	}
 
 	return mysqlConnection{host: host, port: port, user: user, password: pw, database: database}, nil
@@ -121,7 +121,7 @@ func (mysqlProvider) Dump(ctx context.Context, opts DumpOptions) (*DumpResult, e
 
 	binary := FindBinary("mysqldump", "mariadb-dump")
 	if binary == "" {
-		return nil, fmt.Errorf("%s \"mysqldump\" / \"mariadb-dump\" not found in PATH. Install mariadb-client / mysql-client or use the :db Docker image.", tag)
+		return nil, fmt.Errorf("%s \"mysqldump\" / \"mariadb-dump\" not found in PATH: install mariadb-client / mysql-client or use the :db Docker image", tag)
 	}
 
 	args := []string{

@@ -1,3 +1,4 @@
+// Package crypto implements NGDE v1 AES-256-GCM encryption compatible with node-gdrive v3 backups.
 package crypto
 
 import (

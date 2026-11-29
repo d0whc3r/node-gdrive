@@ -1,3 +1,4 @@
+// Package drive provides the Google Drive v3 client, file expansion, ZIP compression, and retention pruning.
 package drive
 
 import (

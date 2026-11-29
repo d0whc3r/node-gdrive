@@ -34,7 +34,7 @@ func (mongodbProvider) Dump(ctx context.Context, opts DumpOptions) (*DumpResult,
 	}
 	binary := FindBinary("mongodump")
 	if binary == "" {
-		return nil, fmt.Errorf("%s \"mongodump\" not found in PATH. Install mongodb-database-tools or use the :db Docker image.", tag)
+		return nil, fmt.Errorf("%s \"mongodump\" not found in PATH: install mongodb-database-tools or use the :db Docker image", tag)
 	}
 
 	candidateURL := opts.URL
@@ -92,7 +92,7 @@ func (mongodbProvider) Dump(ctx context.Context, opts DumpOptions) (*DumpResult,
 		authDB := os.Getenv("MONGO_AUTH_DB")
 
 		if database == "" && opts.Host == "" && os.Getenv("MONGO_HOST") == "" {
-			return nil, fmt.Errorf("%s Missing MongoDB configuration. Set $MONGODB_URI (or $MONGO_DATABASE / $MONGO_HOST / --db-url).", tag)
+			return nil, fmt.Errorf("%s missing MongoDB configuration: set $MONGODB_URI (or $MONGO_DATABASE / $MONGO_HOST / --db-url)", tag)
 		}
 
 		if database != "" {

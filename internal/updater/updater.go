@@ -1,3 +1,4 @@
+// Package updater implements atomic self-updating from GitHub Releases.
 package updater
 
 import (
@@ -5,14 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"time"
+
+	"github.com/minio/selfupdate"
+	"golang.org/x/mod/semver"
 )
 
 // Options configures self-updating against GitHub Releases.
@@ -59,41 +61,12 @@ func NormalizeVersion(v string) string {
 	return strings.TrimPrefix(strings.TrimPrefix(v, "v"), "V")
 }
 
-// CompareSemver compares two semantic versions (1 if a > b, -1 if a < b, 0 if equal).
+// CompareSemver compares two semantic versions (1 if a > b, -1 if a < b, 0 if equal)
+// using golang.org/x/mod/semver.
 func CompareSemver(a, b string) int {
-	aCore, aPre, _ := strings.Cut(NormalizeVersion(a), "-")
-	bCore, bPre, _ := strings.Cut(NormalizeVersion(b), "-")
-
-	aParts := strings.Split(aCore, ".")
-	bParts := strings.Split(bCore, ".")
-	maxLen := max(len(aParts), len(bParts), 3)
-
-	for i := 0; i < maxLen; i++ {
-		var av, bv int
-		if i < len(aParts) {
-			av, _ = strconv.Atoi(aParts[i])
-		}
-		if i < len(bParts) {
-			bv, _ = strconv.Atoi(bParts[i])
-		}
-		if av != bv {
-			if av > bv {
-				return 1
-			}
-			return -1
-		}
-	}
-
-	switch {
-	case aPre != "" && bPre == "":
-		return -1
-	case aPre == "" && bPre != "":
-		return 1
-	case aPre != "" && bPre != "":
-		return strings.Compare(aPre, bPre)
-	default:
-		return 0
-	}
+	va := "v" + NormalizeVersion(a)
+	vb := "v" + NormalizeVersion(b)
+	return semver.Compare(va, vb)
 }
 
 // ResolveReleaseAssetName maps GOOS/GOARCH to the GitHub Release asset name,
@@ -200,7 +173,7 @@ func SelfUpdate(ctx context.Context, opts Options) (Result, error) {
 	}
 
 	logInfo("%s Updating %s from v%s to v%s...", opts.Tag, opts.BinName, currentVersion, latestVersion)
-	if err := replaceBinaryAtomically(ctx, httpClient, downloadURL, execPath, goos, userAgent); err != nil {
+	if err := applyBinaryUpdate(ctx, httpClient, downloadURL, execPath, userAgent); err != nil {
 		return Result{}, err
 	}
 	logInfo("%s Updated successfully to v%s (%s).", opts.Tag, latestVersion, execPath)
@@ -244,10 +217,7 @@ func fetchLatestRelease(ctx context.Context, client *http.Client, apiBase, repo,
 	return rel, nil
 }
 
-func replaceBinaryAtomically(ctx context.Context, client *http.Client, downloadURL, targetPath, goos, userAgent string) error {
-	dir := filepath.Dir(targetPath)
-	tmpPath := filepath.Join(dir, fmt.Sprintf(".%s.update-%d-%d", filepath.Base(targetPath), os.Getpid(), time.Now().UnixNano()))
-
+func applyBinaryUpdate(ctx context.Context, client *http.Client, downloadURL, targetPath, userAgent string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
 	if err != nil {
 		return err
@@ -264,49 +234,16 @@ func replaceBinaryAtomically(ctx context.Context, client *http.Client, downloadU
 		return fmt.Errorf("failed to download update from %s (%d %s)", downloadURL, resp.StatusCode, resp.Status)
 	}
 
-	f, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
-	if err != nil {
+	if err := selfupdate.Apply(resp.Body, selfupdate.Options{
+		TargetPath: targetPath,
+		TargetMode: 0o755,
+	}); err != nil {
+		if rerr := selfupdate.RollbackError(err); rerr != nil {
+			return fmt.Errorf("failed to apply update and rollback failed: %w", rerr)
+		}
 		if os.IsPermission(err) {
-			return fmt.Errorf("permission denied writing to %q. Re-run with elevated permissions or reinstall into ~/.local/bin", dir)
+			return fmt.Errorf("permission denied writing to %q: re-run with elevated permissions or reinstall into ~/.local/bin", filepath.Dir(targetPath))
 		}
-		return err
-	}
-
-	if _, copyErr := io.Copy(f, resp.Body); copyErr != nil {
-		_ = f.Close()
-		_ = os.Remove(tmpPath)
-		return copyErr
-	}
-	if closeErr := f.Close(); closeErr != nil {
-		_ = os.Remove(tmpPath)
-		return closeErr
-	}
-
-	if goos != "windows" {
-		if err := os.Chmod(tmpPath, 0o755); err != nil {
-			_ = os.Remove(tmpPath)
-			return err
-		}
-		if err := os.Rename(tmpPath, targetPath); err != nil {
-			_ = os.Remove(tmpPath)
-			if os.IsPermission(err) {
-				return fmt.Errorf("permission denied writing to %q. Re-run with elevated permissions or reinstall into ~/.local/bin", dir)
-			}
-			return err
-		}
-		return nil
-	}
-
-	// Windows cannot overwrite a running executable directly, but allows renaming it out of the way.
-	backupPath := targetPath + ".old"
-	_ = os.Remove(backupPath)
-	if err := os.Rename(targetPath, backupPath); err != nil {
-		_ = os.Remove(tmpPath)
-		return err
-	}
-	if err := os.Rename(tmpPath, targetPath); err != nil {
-		_ = os.Rename(backupPath, targetPath)
-		_ = os.Remove(tmpPath)
 		return err
 	}
 	return nil

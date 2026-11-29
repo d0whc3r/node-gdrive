@@ -1,7 +1,11 @@
+// Package config loads runtime configuration and defaults from environment variables.
 package config
 
-import "os"
+import (
+	"github.com/caarlos0/env/v11"
+)
 
+// Default configuration paths and log prefix tag.
 const (
 	DefaultTokenFile       = "./secrets/token.json"
 	DefaultCredentialsFile = "./secrets/credentials.json"
@@ -10,35 +14,27 @@ const (
 
 // Config holds runtime paths and environment-derived defaults.
 type Config struct {
-	TokenFile           string
-	CredentialsFile     string
-	ServiceAccountFile  string
-	BackupEncryptionKey string
+	TokenFile           string `env:"TOKEN_FILE" envDefault:"./secrets/token.json"`
+	CredentialsFile     string `env:"CREDENTIALS_FILE" envDefault:"./secrets/credentials.json"`
+	ServiceAccountFile  string `env:"SERVICE_ACCOUNT_FILE"`
+	GoogleAppCreds      string `env:"GOOGLE_APPLICATION_CREDENTIALS"`
+	BackupEncryptionKey string `env:"BACKUP_ENCRYPTION_KEY"`
 	Tag                 string
 }
 
 // FromEnv loads configuration from environment variables with standard defaults.
 func FromEnv() Config {
-	tokenFile := os.Getenv("TOKEN_FILE")
-	if tokenFile == "" {
-		tokenFile = DefaultTokenFile
+	var cfg Config
+	_ = env.Parse(&cfg)
+	if cfg.TokenFile == "" {
+		cfg.TokenFile = DefaultTokenFile
 	}
-
-	credentialsFile := os.Getenv("CREDENTIALS_FILE")
-	if credentialsFile == "" {
-		credentialsFile = DefaultCredentialsFile
+	if cfg.CredentialsFile == "" {
+		cfg.CredentialsFile = DefaultCredentialsFile
 	}
-
-	serviceAccountFile := os.Getenv("SERVICE_ACCOUNT_FILE")
-	if serviceAccountFile == "" {
-		serviceAccountFile = os.Getenv("GOOGLE_APPLICATION_CREDENTIALS")
+	if cfg.ServiceAccountFile == "" {
+		cfg.ServiceAccountFile = cfg.GoogleAppCreds
 	}
-
-	return Config{
-		TokenFile:           tokenFile,
-		CredentialsFile:     credentialsFile,
-		ServiceAccountFile:  serviceAccountFile,
-		BackupEncryptionKey: os.Getenv("BACKUP_ENCRYPTION_KEY"),
-		Tag:                 DefaultTag,
-	}
+	cfg.Tag = DefaultTag
+	return cfg
 }

@@ -7,24 +7,24 @@ import (
 	"strings"
 
 	"github.com/d0whc3r/node-gdrive/internal/drive"
+	"github.com/fatih/color"
 )
 
-const (
-	ansiReset    = "\033[0m"
-	ansiBoldCyan = "\033[1;36m"
-	ansiBoldRed  = "\033[1;31m"
+var (
+	folderStyle = color.New(color.Bold, color.FgCyan)
+	errorStyle  = color.New(color.Bold, color.FgRed)
 )
 
-// FormatError formats a CLI error line matching v3 style.
+// FormatError formats a CLI error line matching v3 style while respecting NO_COLOR and TTY detection.
 func FormatError(msg string) string {
-	return fmt.Sprintf("%s[-] Error: %s%s", ansiBoldRed, msg, ansiReset)
+	return errorStyle.Sprintf("[-] Error: %s", msg)
 }
 
 func formatFolder(name string) string {
 	if name == "" {
 		return ""
 	}
-	return ansiBoldCyan + name + ansiReset
+	return folderStyle.Sprint(name)
 }
 
 func printBeautifulFiles(w io.Writer, files []drive.FileMeta) {

@@ -58,12 +58,12 @@ func (postgresProvider) Dump(ctx context.Context, opts DumpOptions) (*DumpResult
 	}
 	fmtInfo, ok := postgresFormats[format]
 	if !ok {
-		return nil, fmt.Errorf("%s Unsupported PostgreSQL dump format %q. Expected one of: plain, custom, tar.", tag, format)
+		return nil, fmt.Errorf("%s unsupported PostgreSQL dump format %q: expected plain, custom, or tar", tag, format)
 	}
 
 	binary := FindBinary("pg_dump")
 	if binary == "" {
-		return nil, fmt.Errorf("%s \"pg_dump\" not found in PATH. Install postgresql-client (e.g. apt install postgresql-client / brew install libpq) or use the :db Docker image.", tag)
+		return nil, fmt.Errorf("%s \"pg_dump\" not found in PATH: install postgresql-client or use the :db Docker image", tag)
 	}
 
 	candidateURL := opts.URL
@@ -121,7 +121,7 @@ func (postgresProvider) Dump(ctx context.Context, opts DumpOptions) (*DumpResult
 			database = os.Getenv("PGDATABASE")
 		}
 		if database == "" {
-			return nil, fmt.Errorf("%s Missing PostgreSQL database configuration. Set $PGDATABASE (or $DATABASE_URL / --db-url).", tag)
+			return nil, fmt.Errorf("%s missing PostgreSQL database configuration: set $PGDATABASE (or $DATABASE_URL / --db-url)", tag)
 		}
 
 		dbName = database

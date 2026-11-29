@@ -44,17 +44,12 @@ func TestIsRetryable(t *testing.T) {
 
 func TestDoRetriesAndSucceeds(t *testing.T) {
 	var attempts int
-	var delays []time.Duration
 
 	val, err := Do(context.Background(), Options{
 		MaxRetries: 3,
-		BaseDelay:  100 * time.Millisecond,
-		MaxDelay:   500 * time.Millisecond,
+		BaseDelay:  time.Millisecond,
+		MaxDelay:   5 * time.Millisecond,
 		NoJitter:   true,
-		Sleep: func(_ context.Context, d time.Duration) error {
-			delays = append(delays, d)
-			return nil
-		},
 	}, func(_ context.Context) (string, error) {
 		attempts++
 		if attempts < 3 {
@@ -71,16 +66,13 @@ func TestDoRetriesAndSucceeds(t *testing.T) {
 	if attempts != 3 {
 		t.Fatalf("expected 3 attempts, got %d", attempts)
 	}
-	if len(delays) != 2 || delays[0] != 100*time.Millisecond || delays[1] != 200*time.Millisecond {
-		t.Fatalf("unexpected delays: %v", delays)
-	}
 }
 
 func TestDoStopsOnNonRetryable(t *testing.T) {
 	var attempts int
 	_, err := Do(context.Background(), Options{
 		MaxRetries: 3,
-		Sleep:      func(_ context.Context, _ time.Duration) error { return nil },
+		BaseDelay:  time.Millisecond,
 	}, func(_ context.Context) (int, error) {
 		attempts++
 		return 0, &googleapi.Error{Code: 404}

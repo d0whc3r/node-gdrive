@@ -45,20 +45,20 @@ func ParseTimeSpace(timeSpace, tag string) (int, string, error) {
 	m := timeSpaceRegex.FindStringSubmatch(timeSpace)
 	if len(m) != 3 {
 		return 0, "", fmt.Errorf(
-			"%s Invalid timeSpace %q. Expected \"<number><unit>\" where unit is one of: s, m, h, d, w, M, y, second(s), minute(s), hour(s), day(s), week(s), month(s), year(s).",
+			"%s invalid timeSpace %q: expected \"<number><unit>\" where unit is one of s, m, h, d, w, M, y, second(s), minute(s), hour(s), day(s), week(s), month(s), year(s)",
 			tag, timeSpace,
 		)
 	}
 	unit, ok := timeUnitMap[m[2]]
 	if !ok {
 		return 0, "", fmt.Errorf(
-			"%s Invalid timeSpace %q. Expected \"<number><unit>\" where unit is one of: s, m, h, d, w, M, y, second(s), minute(s), hour(s), day(s), week(s), month(s), year(s).",
+			"%s invalid timeSpace %q: expected \"<number><unit>\" where unit is one of s, m, h, d, w, M, y, second(s), minute(s), hour(s), day(s), week(s), month(s), year(s)",
 			tag, timeSpace,
 		)
 	}
 	amount, err := strconv.Atoi(m[1])
 	if err != nil || amount <= 0 {
-		return 0, "", fmt.Errorf("%s Invalid timeSpace %q: amount must be a positive integer.", tag, timeSpace)
+		return 0, "", fmt.Errorf("%s invalid timeSpace %q: amount must be a positive integer", tag, timeSpace)
 	}
 	return amount, unit, nil
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	// Register pure-Go SQLite driver for online WAL-safe backups via database/sql.
 	_ "modernc.org/sqlite"
 )
 
@@ -35,7 +36,7 @@ func resolveSQLitePath(opts DumpOptions, tag string) (string, error) {
 		raw = os.Getenv("DATABASE_URL")
 	}
 	if raw == "" {
-		return "", fmt.Errorf("%s Missing SQLite database path. Set $SQLITE_PATH (or --db-url sqlite:///path/to/db.sqlite).", tag)
+		return "", fmt.Errorf("%s missing SQLite database path: set $SQLITE_PATH (or --db-url sqlite:///path/to/db.sqlite)", tag)
 	}
 
 	filePath := raw

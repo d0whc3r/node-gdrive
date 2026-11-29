@@ -1,3 +1,4 @@
+// Package auth manages Google Drive authentication via Service Account, ADC, and OAuth2 loopback flows.
 package auth
 
 import (

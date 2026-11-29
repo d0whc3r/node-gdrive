@@ -1,3 +1,4 @@
+// Command node-gdrive backs up, restores, encrypts, and prunes files and databases on Google Drive.
 package main
 
 import (

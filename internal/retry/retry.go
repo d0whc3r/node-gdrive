@@ -1,14 +1,14 @@
+// Package retry provides exponential backoff retry helpers for transient HTTP and network errors.
 package retry
 
 import (
 	"context"
 	"errors"
-	"math"
-	"math/rand/v2"
 	"net"
 	"syscall"
 	"time"
 
+	"github.com/cenkalti/backoff/v5"
 	"google.golang.org/api/googleapi"
 )
 
@@ -18,23 +18,11 @@ type Options struct {
 	BaseDelay  time.Duration
 	MaxDelay   time.Duration
 	NoJitter   bool
-	Sleep      func(ctx context.Context, d time.Duration) error
 }
 
 // HTTPStatusError allows non-googleapi errors to expose an HTTP status code.
 type HTTPStatusError interface {
 	HTTPStatusCode() int
-}
-
-func defaultSleep(ctx context.Context, d time.Duration) error {
-	timer := time.NewTimer(d)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
 }
 
 func isRetryableStatus(code int) bool {
@@ -85,7 +73,7 @@ func IsRetryable(err error) bool {
 	return false
 }
 
-// Do executes fn with exponential backoff retries for transient errors.
+// Do executes fn with exponential backoff retries for transient errors using cenkalti/backoff/v5.
 func Do[T any](ctx context.Context, opts Options, fn func(context.Context) (T, error)) (T, error) {
 	maxRetries := opts.MaxRetries
 	if maxRetries == 0 {
@@ -104,33 +92,23 @@ func Do[T any](ctx context.Context, opts Options, fn func(context.Context) (T, e
 		maxDelay = 16 * time.Second
 	}
 
-	sleepFn := opts.Sleep
-	if sleepFn == nil {
-		sleepFn = defaultSleep
+	bo := backoff.NewExponentialBackOff()
+	bo.InitialInterval = baseDelay
+	bo.MaxInterval = maxDelay
+	if opts.NoJitter {
+		bo.RandomizationFactor = 0
+	} else {
+		bo.RandomizationFactor = 0.5
 	}
 
-	var zero T
-	for attempt := 0; ; attempt++ {
+	return backoff.Retry(ctx, func() (T, error) {
 		res, err := fn(ctx)
-		if err == nil {
-			return res, nil
+		if err != nil && !IsRetryable(err) {
+			return res, backoff.Permanent(err)
 		}
-		if attempt >= maxRetries || !IsRetryable(err) {
-			return zero, err
-		}
-
-		factor := math.Pow(2, float64(attempt))
-		expDelay := time.Duration(float64(baseDelay) * factor)
-		if expDelay > maxDelay {
-			expDelay = maxDelay
-		}
-		delay := expDelay
-		if !opts.NoJitter {
-			delay = time.Duration(float64(expDelay) * (0.5 + rand.Float64()*0.5))
-		}
-
-		if sleepErr := sleepFn(ctx, delay); sleepErr != nil {
-			return zero, sleepErr
-		}
-	}
+		return res, err
+	},
+		backoff.WithBackOff(bo),
+		backoff.WithMaxTries(uint(maxRetries+1)),
+	)
 }

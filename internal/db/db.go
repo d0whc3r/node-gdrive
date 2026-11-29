@@ -1,3 +1,4 @@
+// Package db provides native database backup providers for PostgreSQL, MySQL/MariaDB, MongoDB, and SQLite.
 package db
 
 import (
@@ -12,6 +13,7 @@ import (
 // Engine identifies a supported database backup engine.
 type Engine string
 
+// Supported database engines.
 const (
 	EnginePostgres Engine = "postgres"
 	EngineMySQL    Engine = "mysql"
@@ -22,6 +24,7 @@ const (
 // PostgresFormat selects pg_dump output format.
 type PostgresFormat string
 
+// Supported PostgreSQL dump output formats.
 const (
 	PostgresFormatPlain  PostgresFormat = "plain"
 	PostgresFormatCustom PostgresFormat = "custom"
@@ -95,7 +98,7 @@ func NormalizeEngine(value, tag string) (Engine, error) {
 	norm := strings.ToLower(strings.TrimSpace(value))
 	p, ok := providerMap[norm]
 	if !ok {
-		return "", fmt.Errorf("%s Unsupported database engine %q. Supported engines: postgres, mysql, mongodb, sqlite.", tag, value)
+		return "", fmt.Errorf("%s unsupported database engine %q: supported engines are postgres, mysql, mongodb, sqlite", tag, value)
 	}
 	return p.Engine(), nil
 }
@@ -118,7 +121,7 @@ func DetectEngineFromURL(rawURL, tag string) (Engine, error) {
 		strings.HasPrefix(lower, "file:"):
 		return EngineSQLite, nil
 	default:
-		return "", fmt.Errorf("%s Could not detect database engine from URL. Supported schemes: postgresql://, mysql://, mariadb://, mongodb://, sqlite://.", tag)
+		return "", fmt.Errorf("%s could not detect database engine from URL: supported schemes are postgresql://, mysql://, mariadb://, mongodb://, sqlite://", tag)
 	}
 }
 
@@ -138,7 +141,7 @@ func Dump(ctx context.Context, opts DumpOptions) (*DumpResult, error) {
 	case os.Getenv("DATABASE_URL") != "":
 		engine, err = DetectEngineFromURL(os.Getenv("DATABASE_URL"), opts.Tag)
 	default:
-		return nil, fmt.Errorf("%s Database engine not specified. Pass --db <postgres|mysql|mongodb|sqlite> or --db-url <uri>.", opts.Tag)
+		return nil, fmt.Errorf("%s database engine not specified: pass --db <postgres|mysql|mongodb|sqlite> or --db-url <uri>", opts.Tag)
 	}
 	if err != nil {
 		return nil, err

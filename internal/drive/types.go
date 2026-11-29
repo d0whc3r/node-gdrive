@@ -8,6 +8,7 @@ import (
 	drivev3 "google.golang.org/api/drive/v3"
 )
 
+// MIMEFolder is the Google Drive MIME type for folders.
 const MIMEFolder = "application/vnd.google-apps.folder"
 
 // DefaultFields matches node-gdrive v3 default Drive file fields.
