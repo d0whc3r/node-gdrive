@@ -155,7 +155,8 @@ func spawnDumpStream(ctx context.Context, opts spawnDumpOptions) (*DumpResult, e
 		Stream:   io.NopCloser(stdout),
 		Wait:     waitFn,
 		Cleanup: func() error {
-			_ = stdout.Close()
+			cancel()
+			_ = waitFn()
 			return runCleanup()
 		},
 	}, nil

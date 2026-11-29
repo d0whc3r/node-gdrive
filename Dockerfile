@@ -17,6 +17,11 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
 
 FROM debian:trixie-slim AS base
 
+LABEL org.opencontainers.image.title="node-gdrive" \
+      org.opencontainers.image.description="Fast single-binary Go CLI to back up, restore, encrypt, and prune files and databases on Google Drive" \
+      org.opencontainers.image.source="https://github.com/d0whc3r/node-gdrive" \
+      org.opencontainers.image.licenses="MIT"
+
 ENV TOKEN_FILE=/app/secrets/token.json
 ENV CREDENTIALS_FILE=/app/secrets/credentials.json
 

@@ -266,7 +266,7 @@ func parseDeleteArg(arg string) (folder, timeSpace string) {
 
 func (r *Runner) runDelete(ctx context.Context, client DriveAPI, opts Options) error {
 	dryRun := opts.DryRun
-	var deleted []drive.FileMeta
+	deleted := make([]drive.FileMeta, 0)
 	for _, raw := range opts.Delete {
 		folder, timeSpace := parseDeleteArg(raw)
 		if folder == "" {

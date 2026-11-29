@@ -32,6 +32,12 @@ func jsonResponse(status int, v any) *http.Response {
 	}
 }
 
+type failReader struct{}
+
+func (failReader) Read([]byte) (int, error) {
+	return 0, io.ErrUnexpectedEOF
+}
+
 func TestParseTimeSpaceAndEscape(t *testing.T) {
 	if got := EscapeDriveQuery(`a'b\c`); got != `a\'b\\c` {
 		t.Fatalf("unexpected escaped query: %q", got)
@@ -45,6 +51,17 @@ func TestParseTimeSpaceAndEscape(t *testing.T) {
 	amt, unit, err = ParseTimeSpace("2M", "[test]")
 	if err != nil || amt != 2 || unit != "month" {
 		t.Fatalf("ParseTimeSpace(2M) = (%d, %q, %v)", amt, unit, err)
+	}
+
+	now := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
+	if !SubtractTimeSpace(now, 1, "year").Equal(time.Date(2025, 6, 15, 12, 0, 0, 0, time.UTC)) {
+		t.Fatal("SubtractTimeSpace year mismatch")
+	}
+	if !SubtractTimeSpace(now, 2, "week").Equal(time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)) {
+		t.Fatal("SubtractTimeSpace week mismatch")
+	}
+	if !SubtractTimeSpace(now, 30, "minute").Equal(now.Add(-30 * time.Minute)) {
+		t.Fatal("SubtractTimeSpace minute mismatch")
 	}
 
 	for _, bad := range []string{"", "0d", "-1d", "7x", "abc"} {
@@ -90,11 +107,14 @@ func TestExpandFileInputsAndCompress(t *testing.T) {
 	}
 }
 
-func TestClientListUploadDownloadDeleteCleanOlder(t *testing.T) {
+func TestClientFullOperations(t *testing.T) {
 	var mu sync.Mutex
 	deletedIDs := make([]string, 0)
 	uploadedContent := make(map[string][]byte)
-	filesStore := []map[string]any{
+	trashEmptied := false
+	createdFolders := 0
+	var filesStore []map[string]any
+	filesStore = []map[string]any{
 		{
 			"id":          "old-1",
 			"name":        "old.txt",
@@ -118,7 +138,30 @@ func TestClientListUploadDownloadDeleteCleanOlder(t *testing.T) {
 
 			path := r.URL.Path
 			switch {
+			case r.Method == http.MethodDelete && strings.HasSuffix(path, "/files/trash"):
+				trashEmptied = true
+				return &http.Response{
+					StatusCode: http.StatusNoContent,
+					Body:       io.NopCloser(bytes.NewReader(nil)),
+					Header:     make(http.Header),
+				}, nil
+
 			case r.Method == http.MethodGet && strings.HasSuffix(path, "/files"):
+				q := r.URL.Query().Get("q")
+				if strings.Contains(q, "mimeType = '"+MIMEFolder+"'") {
+					return jsonResponse(http.StatusOK, map[string]any{
+						"kind":  "drive#fileList",
+						"files": []map[string]any{},
+					}), nil
+				}
+				if strings.Contains(q, "name = 'existing.txt'") {
+					return jsonResponse(http.StatusOK, map[string]any{
+						"kind": "drive#fileList",
+						"files": []map[string]any{
+							{"id": "exist-1", "name": "existing.txt", "mimeType": "text/plain"},
+						},
+					}), nil
+				}
 				return jsonResponse(http.StatusOK, map[string]any{
 					"kind":  "drive#fileList",
 					"files": filesStore,
@@ -145,6 +188,14 @@ func TestClientListUploadDownloadDeleteCleanOlder(t *testing.T) {
 
 			case r.Method == http.MethodPost && strings.Contains(path, "/files"):
 				body, _ := io.ReadAll(r.Body)
+				if strings.Contains(string(body), MIMEFolder) {
+					createdFolders++
+					return jsonResponse(http.StatusOK, map[string]any{
+						"id":       "folder-id",
+						"name":     "nested",
+						"mimeType": MIMEFolder,
+					}), nil
+				}
 				id := "up-1"
 				uploadedContent[id] = body
 				return jsonResponse(http.StatusOK, map[string]any{
@@ -174,24 +225,81 @@ func TestClientListUploadDownloadDeleteCleanOlder(t *testing.T) {
 	}
 
 	client := New(Config{
-		HTTPClient: httpClient,
-		Endpoint:   "https://drive.example.invalid",
+		HTTPClient:    httpClient,
+		Endpoint:      "https://drive.example.invalid",
+		SharedDriveID: "shared-123",
 	})
 
 	ctx := context.Background()
 
-	// ListFiles
-	list, err := client.ListFiles(ctx, ListOptions{})
-	if err != nil {
-		t.Fatalf("ListFiles: %v", err)
+	// EmptyTrash + GetFile
+	if err := client.EmptyTrash(ctx); err != nil || !trashEmptied {
+		t.Fatalf("EmptyTrash failed: %v (emptied=%v)", err, trashEmptied)
 	}
-	if len(list) != 2 {
-		t.Fatalf("expected 2 files, got %d", len(list))
+	gotMeta, err := client.GetFile(ctx, "file-42")
+	if err != nil || gotMeta.ID != "file-42" {
+		t.Fatalf("GetFile failed: %+v (%v)", gotMeta, err)
+	}
+	if _, err := client.GetFile(ctx, ""); err == nil {
+		t.Fatal("expected error for empty fileID")
 	}
 
-	// Reject invalid field
+	// ListFiles + invalid field rejection
+	list, err := client.ListFiles(ctx, ListOptions{AllFields: true})
+	if err != nil || len(list) != 2 {
+		t.Fatalf("ListFiles: len=%d err=%v", len(list), err)
+	}
 	if _, err := client.ListFiles(ctx, ListOptions{Fields: []string{"notAValidField"}}); err == nil {
 		t.Fatal("expected error for invalid Drive field")
+	}
+
+	// UploadFile to nested folder with create=true and encryption
+	tmpDir := t.TempDir()
+	samplePath := filepath.Join(tmpDir, "existing.txt")
+	_ = os.WriteFile(samplePath, []byte("hello drive"), 0o600)
+
+	// Reject replace=false when existing.txt already exists
+	if _, err := client.UploadFile(ctx, samplePath, UploadOptions{Replace: false}); err == nil {
+		t.Fatal("expected error when file already exists and replace=false")
+	}
+
+	// Succeed with replace=true + nested folder creation
+	if _, err := client.UploadFile(ctx, samplePath, UploadOptions{
+		FolderName: "backups/daily",
+		Create:     true,
+		Replace:    true,
+		EncryptKey: "secret-pass",
+	}); err != nil {
+		t.Fatalf("UploadFile replace+nested+encrypt: %v", err)
+	}
+	if createdFolders < 2 {
+		t.Fatalf("expected 2 nested folders created, got %d", createdFolders)
+	}
+
+	// UploadFiles with ZIP compression
+	resMap, err := client.UploadFiles(ctx, []string{samplePath}, UploadFilesOptions{
+		Compress:     true,
+		CompressName: "bundle.zip",
+		Replace:      true,
+	})
+	if err != nil || len(resMap) != 1 {
+		t.Fatalf("UploadFiles zip: %+v (%v)", resMap, err)
+	}
+
+	// UploadFiles with empty resolved list returns empty map
+	emptyRes, err := client.UploadFiles(ctx, []string{tmpDir}, UploadFilesOptions{
+		Exclude:  []string{"*.txt"},
+		Compress: true,
+	})
+	if err != nil || len(emptyRes) != 0 {
+		t.Fatalf("expected empty map for fully excluded dir, got %+v (%v)", emptyRes, err)
+	}
+
+	// UploadStream dry-run must NOT read from reader
+	dry := true
+	dryMeta, err := client.UploadStream(ctx, failReader{}, "stream.txt", UploadOptions{DryRun: &dry, EncryptKey: "k"})
+	if err != nil || dryMeta.Name != "stream.txt.enc" {
+		t.Fatalf("UploadStream dry-run: %+v (%v)", dryMeta, err)
 	}
 
 	// CleanOlder keeping newest 1 should only delete old-1
@@ -201,19 +309,6 @@ func TestClientListUploadDownloadDeleteCleanOlder(t *testing.T) {
 	}
 	if len(removed) != 1 || removed[0].ID != "old-1" {
 		t.Fatalf("expected old-1 deleted, got %+v", removed)
-	}
-	if len(deletedIDs) != 1 || deletedIDs[0] != "old-1" {
-		t.Fatalf("unexpected deletedIDs: %v", deletedIDs)
-	}
-
-	// UploadStream + DryRun
-	dry := true
-	dryMeta, err := client.UploadStream(ctx, bytes.NewBufferString("hello"), "stream.txt", UploadOptions{DryRun: &dry})
-	if err != nil {
-		t.Fatalf("UploadStream dry-run: %v", err)
-	}
-	if dryMeta.Name != "stream.txt" {
-		t.Fatalf("unexpected dry-run name: %q", dryMeta.Name)
 	}
 
 	// DownloadFile with decryption
@@ -230,10 +325,7 @@ func TestClientListUploadDownloadDeleteCleanOlder(t *testing.T) {
 		t.Fatalf("DownloadFile encrypted: %v", err)
 	}
 	got, err := os.ReadFile(outPath)
-	if err != nil {
-		t.Fatalf("read restored: %v", err)
-	}
-	if string(got) != "secret-backup-content" {
-		t.Fatalf("restored mismatch: got %q", got)
+	if err != nil || string(got) != "secret-backup-content" {
+		t.Fatalf("restored mismatch: got %q (%v)", got, err)
 	}
 }

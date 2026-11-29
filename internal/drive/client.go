@@ -501,6 +501,20 @@ func (c *Client) UploadStream(ctx context.Context, r io.Reader, fileName string,
 	if err != nil {
 		return FileMeta{}, err
 	}
+
+	if c.resolveDryRun(opts.DryRun) {
+		uploadName := safeName
+		if opts.EncryptKey != "" && !strings.HasSuffix(uploadName, ".enc") {
+			uploadName += ".enc"
+		}
+		destDesc := ""
+		if opts.FolderName != "" {
+			destDesc = fmt.Sprintf(" to %q", opts.FolderName)
+		}
+		c.logInfo("%s [dry-run] Would upload %q%s", c.tag, uploadName, destDesc)
+		return FileMeta{Name: uploadName, MimeType: opts.MimeType}, nil
+	}
+
 	tempDir, err := CreatePrivateTempDir("node-gdrive-")
 	if err != nil {
 		return FileMeta{}, err
@@ -541,6 +555,9 @@ func (c *Client) UploadFiles(ctx context.Context, inputs []string, opts UploadFi
 	resolvedFiles, err := ExpandFileInputs(inputs, opts.Exclude, opts.FollowSymlinks, c.logWarn, c.tag)
 	if err != nil {
 		return nil, err
+	}
+	if len(resolvedFiles) == 0 {
+		return map[string]FileMeta{}, nil
 	}
 
 	filesToUpload := resolvedFiles
@@ -662,8 +679,8 @@ func (c *Client) CleanOlder(ctx context.Context, timeSpace string, opts CleanOld
 	}
 
 	sort.Slice(candidates, func(i, j int) bool {
-		ti, _ := time.Parse(time.RFC3339, candidates[i].CreatedTime)
-		tj, _ := time.Parse(time.RFC3339, candidates[j].CreatedTime)
+		ti, _ := time.Parse(time.RFC3339Nano, candidates[i].CreatedTime)
+		tj, _ := time.Parse(time.RFC3339Nano, candidates[j].CreatedTime)
 		return ti.After(tj)
 	})
 
@@ -681,7 +698,7 @@ func (c *Client) CleanOlder(ctx context.Context, timeSpace string, opts CleanOld
 		if f.CreatedTime == "" {
 			continue
 		}
-		ct, parseErr := time.Parse(time.RFC3339, f.CreatedTime)
+		ct, parseErr := time.Parse(time.RFC3339Nano, f.CreatedTime)
 		if parseErr != nil {
 			continue
 		}

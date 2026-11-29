@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"runtime/debug"
+	"strings"
 	"syscall"
 
 	"github.com/d0whc3r/node-gdrive/internal/cli"
@@ -13,7 +15,17 @@ import (
 )
 
 // version is injected at build time via -ldflags "-X main.version=4.0.0".
-var version = "4.0.0-dev"
+var version = "dev"
+
+func resolveVersion() string {
+	if version != "" && version != "dev" {
+		return strings.TrimPrefix(version, "v")
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		return strings.TrimPrefix(info.Main.Version, "v")
+	}
+	return "4.0.0-dev"
+}
 
 func main() {
 	opts, err := cli.ParseArgs(os.Args[1:])
@@ -26,7 +38,7 @@ func main() {
 	defer stop()
 
 	runner := &cli.Runner{
-		Version: version,
+		Version: resolveVersion(),
 		Stdout:  os.Stdout,
 		Stderr:  os.Stderr,
 		Stdin:   os.Stdin,
