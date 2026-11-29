@@ -12,7 +12,8 @@ import (
 
 	"github.com/d0whc3r/node-gdrive/internal/config"
 	"github.com/d0whc3r/node-gdrive/internal/drive"
-	_ "modernc.org/sqlite"
+	_ "github.com/ncruces/go-sqlite3/driver"
+	_ "github.com/ncruces/go-sqlite3/embed"
 )
 
 type mockDrive struct {
@@ -199,7 +200,7 @@ func TestRunnerCommands(t *testing.T) {
 
 	// --db sqlite end-to-end with mock Drive
 	dbPath := filepath.Join(t.TempDir(), "cli.sqlite")
-	conn, err := sql.Open("sqlite", dbPath)
+	conn, err := sql.Open("sqlite3", dbPath)
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}

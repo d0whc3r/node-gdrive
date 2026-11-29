@@ -10,8 +10,9 @@ import (
 	"strings"
 	"time"
 
-	// Register pure-Go SQLite driver for online WAL-safe backups via database/sql.
-	_ "modernc.org/sqlite"
+	// Register pure-Go MIT-licensed SQLite driver (cgo-free) for online WAL-safe backups via database/sql.
+	_ "github.com/ncruces/go-sqlite3/driver"
+	_ "github.com/ncruces/go-sqlite3/embed"
 )
 
 type sqliteProvider struct{}
@@ -98,7 +99,7 @@ func (sqliteProvider) Dump(ctx context.Context, opts DumpOptions) (*DumpResult, 
 	destPath := filepath.Join(tempDir, filepath.Base(filename))
 
 	dsn := fmt.Sprintf("file:%s?mode=ro", filepath.ToSlash(sourcePath))
-	conn, err := sql.Open("sqlite", dsn)
+	conn, err := sql.Open("sqlite3", dsn)
 	if err != nil {
 		_ = os.RemoveAll(tempDir)
 		return nil, fmt.Errorf("%s open sqlite database: %w", tag, err)

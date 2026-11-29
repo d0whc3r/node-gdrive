@@ -10,7 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/ncruces/go-sqlite3/driver"
+	_ "github.com/ncruces/go-sqlite3/embed"
 )
 
 func installFakeBin(t *testing.T, dir, name, script string) string {
@@ -237,7 +238,7 @@ func TestSQLiteOnlineBackup(t *testing.T) {
 	dir := t.TempDir()
 	srcDB := filepath.Join(dir, "app.sqlite")
 
-	conn, err := sql.Open("sqlite", srcDB)
+	conn, err := sql.Open("sqlite3", srcDB)
 	if err != nil {
 		t.Fatalf("open src sqlite: %v", err)
 	}
@@ -263,7 +264,7 @@ func TestSQLiteOnlineBackup(t *testing.T) {
 		t.Fatalf("expected non-empty backup file: %v", err)
 	}
 
-	bconn, err := sql.Open("sqlite", res.FilePath)
+	bconn, err := sql.Open("sqlite3", res.FilePath)
 	if err != nil {
 		t.Fatalf("open backup sqlite: %v", err)
 	}
