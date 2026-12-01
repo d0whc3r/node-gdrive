@@ -8,7 +8,7 @@ require (
 	github.com/cenkalti/backoff/v7 v7.0.3
 	github.com/fatih/color v1.19.0
 	github.com/minio/selfupdate v0.6.0
-	github.com/ncruces/go-sqlite3 v0.38.1
+	github.com/ncruces/go-sqlite3 v0.38.2
 	github.com/spf13/pflag v1.1.0
 	golang.org/x/crypto v0.59.0
 	golang.org/x/mod v0.43.0
