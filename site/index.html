@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>node-gdrive: back up, encrypt, restore, and prune on Google Drive</title>
+  <meta name="description" content="node-gdrive is one Go binary that backs up files and databases to Google Drive, encrypts them with AES-256-GCM, restores them, and deletes old copies.">
+  <link rel="canonical" href="https://d0whc3r.github.io/node-gdrive/">
+  <meta name="theme-color" content="#c4cad1">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="node-gdrive">
+  <meta property="og:description" content="One Go binary that backs up files and databases to Google Drive, encrypted, dated, and pruned.">
+  <meta property="og:url" content="https://d0whc3r.github.io/node-gdrive/">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23101820'/%3E%3Crect x='6' y='8' width='20' height='2' fill='%23c4cad1'/%3E%3Crect x='6' y='14' width='20' height='2' fill='%23c4cad1'/%3E%3Crect x='6' y='20' width='12' height='4' fill='%23a1155a'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="banner">
+    <div class="container">
+      <p>Version 4 is a Go rewrite. Version 3 flags, tokens, and encrypted backups still work. <a href="#upgrade">Read the upgrade note</a></p>
+    </div>
+  </div>
+
+  <header class="bar">
+    <div class="container bar__inner">
+      <a class="wordmark" href="./" aria-label="node-gdrive, home">node-gdrive</a>
+      <nav aria-label="Main">
+        <ul class="bar__links">
+          <li><a href="#install">Install</a></li>
+          <li><a href="#setup">Setup</a></li>
+          <li><a href="#encryption">Encryption</a></li>
+          <li><a href="#reference">Reference</a></li>
+          <li><a href="https://github.com/d0whc3r/node-gdrive">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero__grid">
+        <div class="hero__text">
+          <h1 id="hero-title">Every backup filed, sealed, and dated.</h1>
+          <p class="lead">One Go binary keeps your files and databases on Google Drive.</p>
+          <div class="hero__install">
+            <p class="label" id="install-label">Install on Linux or macOS</p>
+            <pre class="code" aria-labelledby="install-label"><code translate="no">curl -fsSL https://raw.githubusercontent.com/d0whc3r/node-gdrive/master/install.sh | sh</code></pre>
+          </div>
+          <div class="actions">
+            <a class="btn btn--primary" href="https://github.com/d0whc3r/node-gdrive/releases/latest">Download a release</a>
+            <a class="btn" href="#reference">Read the reference</a>
+          </div>
+        </div>
+
+        <figure class="sheet register">
+          <div class="sheet__head">
+            <p class="sheet__title">backups/pg</p>
+            <p class="sheet__date"><time datetime="2026-12-05">5 Dec 2026</time></p>
+          </div>
+          <p class="register__cmd"><code translate="no">node-gdrive -f backups/pg -d 7d --keep-last 5 --dry-run</code></p>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Sample backup folder">
+            <table>
+              <thead>
+                <tr><th scope="col">File</th><th scope="col" class="num">Created</th><th scope="col">Result</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="file">pgdump-app-2026-12-05.020000.dump.enc</td><td class="num">12-05 02:00</td><td>Kept, newest 5</td></tr>
+                <tr><td class="file">pgdump-app-2026-12-04.020000.dump.enc</td><td class="num">12-04 02:00</td><td>Kept, newest 5</td></tr>
+                <tr><td class="file">pgdump-app-2026-12-03.020000.dump.enc</td><td class="num">12-03 02:00</td><td>Kept, newest 5</td></tr>
+                <tr><td class="file">pgdump-app-2026-12-02.020000.dump.enc</td><td class="num">12-02 02:00</td><td>Kept, newest 5</td></tr>
+                <tr><td class="file">pgdump-app-2026-12-01.020000.dump.enc</td><td class="num">12-01 02:00</td><td>Kept, newest 5</td></tr>
+                <tr><td class="file">pgdump-app-2026-11-30.020000.dump.enc</td><td class="num">11-30 02:00</td><td>Kept, under 7 days</td></tr>
+                <tr><td class="file">pgdump-app-2026-11-29.020000.dump.enc</td><td class="num">11-29 02:00</td><td>Kept, under 7 days</td></tr>
+                <tr class="is-out"><td class="file">pgdump-app-2026-11-28.020000.dump.enc</td><td class="num">11-28 02:00</td><td>Would delete</td></tr>
+                <tr class="is-out"><td class="file">pgdump-app-2026-11-27.020000.dump.enc</td><td class="num">11-27 02:00</td><td>Would delete</td></tr>
+                <tr class="is-out"><td class="file">pgdump-app-2026-11-26.020000.dump.enc</td><td class="num">11-26 02:00</td><td>Would delete</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figcaption>Sample folder, not real data. The dry run lists what a real run deletes. Remove <code translate="no">--dry-run</code> to delete.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="jobs" aria-labelledby="jobs-title">
+      <div class="container">
+        <div class="head-split">
+          <h2 id="jobs-title">Back up, dump, restore, prune.</h2>
+          <p class="lead">Each job is one command. Combine them in one call or in one cron line.</p>
+        </div>
+
+        <div class="switch" data-switch>
+          <div class="tabs" role="tablist" aria-label="Jobs" hidden>
+            <button type="button" role="tab" id="tab-files" aria-controls="panel-files" aria-selected="true">Back up files</button>
+            <button type="button" role="tab" id="tab-db" aria-controls="panel-db" aria-selected="false" tabindex="-1">Dump a database</button>
+            <button type="button" role="tab" id="tab-restore" aria-controls="panel-restore" aria-selected="false" tabindex="-1">Restore</button>
+            <button type="button" role="tab" id="tab-prune" aria-controls="panel-prune" aria-selected="false" tabindex="-1">Prune</button>
+          </div>
+
+          <section class="panel" role="tabpanel" id="panel-files" aria-labelledby="tab-files">
+            <div class="panel__text">
+              <h3>Back up files</h3>
+              <p>Give paths, directories, or globs. Zip them into one archive, skip what you do not need, and replace the copy from yesterday.</p>
+              <dl class="facts">
+                <dt><code translate="no">-b</code>, <code translate="no">--backup</code></dt><dd>Files, directories, or globs. Repeat it, or give paths without a flag.</dd>
+                <dt><code translate="no">-z</code>, <code translate="no">--zip</code></dt><dd>One archive. Without a name it is <code translate="no">zipped_&lt;date&gt;.&lt;time&gt;.zip</code>.</dd>
+                <dt><code translate="no">--exclude</code></dt><dd>A glob to skip. Repeat it for more patterns.</dd>
+              </dl>
+            </div>
+            <div class="sheet">
+              <pre class="code"><code translate="no">node-gdrive -b "./data/*" --exclude "*.log" \
+  -z backup.zip -f backups/app -c -r --encrypt --dry-run</code></pre>
+              <p class="out-label">Output with --dry-run</p>
+              <pre class="code code--out"><code translate="no">[node-gdrive] [dry-run] Would upload "backup.zip.enc" to "backups/app"</code></pre>
+            </div>
+          </section>
+
+          <section class="panel" role="tabpanel" id="panel-db" aria-labelledby="tab-db">
+            <div class="panel__text">
+              <h3>Dump a database</h3>
+              <p>PostgreSQL, MySQL, MariaDB, and MongoDB stream from their dump tools straight to Google Drive. SQLite uses an online <code translate="no">VACUUM INTO</code> copy and needs no tools.</p>
+              <dl class="facts">
+                <dt><code translate="no">--db</code></dt><dd><code translate="no">postgres</code>, <code translate="no">mysql</code>, <code translate="no">mongodb</code>, or <code translate="no">sqlite</code>.</dd>
+                <dt><code translate="no">--db-url</code></dt><dd>A connection URI. The scheme selects the engine.</dd>
+                <dt><code translate="no">--db-format</code></dt><dd>PostgreSQL only: <code translate="no">plain</code> (default), <code translate="no">custom</code>, or <code translate="no">tar</code>.</dd>
+              </dl>
+            </div>
+            <div class="sheet">
+              <pre class="code"><code translate="no">node-gdrive --db-url "postgresql://app:secret@db:5432/app" \
+  --db-format custom -f backups/pg -c --encrypt</code></pre>
+              <p class="sheet__note">The file name is <code translate="no">pgdump-app-&lt;date&gt;.&lt;time&gt;.dump.enc</code>. Set <code translate="no">--name</code> to choose another.</p>
+            </div>
+          </section>
+
+          <section class="panel" role="tabpanel" id="panel-restore" aria-labelledby="tab-restore">
+            <div class="panel__text">
+              <h3>Restore</h3>
+              <p>Download by file ID or by name. Give <code translate="no">-f</code> to look in one folder. With <code translate="no">--encrypt</code>, the file is decrypted on the way down.</p>
+              <dl class="facts">
+                <dt><code translate="no">--download</code></dt><dd>A file ID or a file name.</dd>
+                <dt><code translate="no">-o</code>, <code translate="no">--output</code></dt><dd>The local path. The default is the file name, without <code translate="no">.enc</code> when you decrypt.</dd>
+              </dl>
+            </div>
+            <div class="sheet">
+              <pre class="code"><code translate="no">node-gdrive --download backup.zip.enc -f backups/app \
+  -o ./backup.zip --encrypt</code></pre>
+              <p class="out-label">Output</p>
+              <pre class="code code--out"><code translate="no">[node-gdrive] Downloaded to ./backup.zip</code></pre>
+            </div>
+          </section>
+
+          <section class="panel" role="tabpanel" id="panel-prune" aria-labelledby="tab-prune">
+            <div class="panel__text">
+              <h3>Prune</h3>
+              <p>Delete files older than a duration and always keep the newest few. Deleted files skip the trash, so run with <code translate="no">--dry-run</code> first.</p>
+              <dl class="facts">
+                <dt><code translate="no">-d</code>, <code translate="no">--delete</code></dt><dd>A duration such as <code translate="no">30m</code>, <code translate="no">7d</code>, <code translate="no">2w</code>, or <code translate="no">1M</code>. Add a folder as <code translate="no">backups/pg=7d</code>.</dd>
+                <dt><code translate="no">--keep-last</code></dt><dd>The newest N files stay, whatever their age.</dd>
+              </dl>
+              <p class="warn">Without a folder in <code translate="no">-d</code> or <code translate="no">-f</code>, the rule applies to every file the account can see.</p>
+            </div>
+            <div class="sheet">
+              <pre class="code"><code translate="no">node-gdrive -d backups/pg=7d -d backups/app=1M --keep-last 5 --dry-run</code></pre>
+              <p class="out-label">Output with --dry-run</p>
+              <pre class="code code--out"><code translate="no">[node-gdrive] [dry-run] Would delete file: pgdump-app-2026-11-28.020000.dump.enc</code></pre>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--well" id="install" aria-labelledby="install-title">
+      <div class="container">
+        <div class="head-split">
+          <h2 id="install-title">Run it where your data lives.</h2>
+          <p class="lead">A static binary, two Docker images, or <code translate="no">go install</code>. All run the same code.</p>
+        </div>
+        <div class="ways">
+          <article class="way">
+            <h3>Standalone binary</h3>
+            <p>Linux and macOS on x64 and arm64. Windows <code translate="no">.exe</code> files are on the releases page. Set <code translate="no">VERSION</code> or <code translate="no">INSTALL_DIR</code> to change the defaults.</p>
+            <pre class="code"><code translate="no">curl -fsSL https://raw.githubusercontent.com/d0whc3r/node-gdrive/master/install.sh | sh
+node-gdrive --update</code></pre>
+          </article>
+          <article class="way">
+            <h3>Docker, <code translate="no">slim</code> image</h3>
+            <p>The binary only, as <code translate="no">d0whc3r/gdrive:latest</code>. It backs up files and SQLite. Mount your secrets read-only.</p>
+            <pre class="code"><code translate="no">docker run --rm \
+  -v "$PWD/secrets:/app/secrets:ro" \
+  -v "$PWD/data:/data:ro" \
+  d0whc3r/gdrive -b /data -z backup.zip -f backups/daily -c -r</code></pre>
+          </article>
+          <article class="way">
+            <h3>Docker, <code translate="no">db</code> image</h3>
+            <p>Adds <code translate="no">pg_dump</code>, <code translate="no">mariadb-dump</code>, and <code translate="no">mongodump</code>, as <code translate="no">d0whc3r/gdrive:db</code>.</p>
+            <pre class="code"><code translate="no">docker run --rm \
+  -v "$PWD/secrets:/app/secrets:ro" \
+  -e DATABASE_URL="postgresql://user:pass@host:5432/mydb" \
+  d0whc3r/gdrive:db --db postgres -f backups/pg -c --encrypt</code></pre>
+          </article>
+          <article class="way">
+            <h3>Go toolchain</h3>
+            <p>Builds from source with Go 1.26 or later. Run the same command again to update.</p>
+            <pre class="code"><code translate="no">go install github.com/d0whc3r/node-gdrive/cmd/node-gdrive@latest</code></pre>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="setup" aria-labelledby="setup-title">
+      <div class="container">
+        <div class="head-split">
+          <h2 id="setup-title">Give it a key to your Drive.</h2>
+          <p class="lead">Use OAuth for a personal Google Drive. Use a service account for servers, cron, and Docker.</p>
+        </div>
+        <div class="setup">
+          <div class="setup__col">
+            <h3>OAuth desktop app</h3>
+            <ol class="steps">
+              <li>In the <a href="https://console.cloud.google.com/">Google Cloud console</a>, enable the Google Drive API.</li>
+              <li>Create an OAuth client of type desktop app. Save its JSON as <code translate="no">./secrets/credentials.json</code>.</li>
+              <li>Run any command, for example <code translate="no">node-gdrive -l</code>.</li>
+              <li>Open the printed URL and approve access. A local server on <code translate="no">127.0.0.1</code> receives the reply, with PKCE and a state check.</li>
+              <li>The tool writes <code translate="no">./secrets/token.json</code> with mode <code translate="no">0600</code> and refreshes it when it expires.</li>
+            </ol>
+          </div>
+          <div class="setup__col">
+            <h3>Service account</h3>
+            <ol class="steps">
+              <li>In the Google Cloud console, enable the Google Drive API and create a service account.</li>
+              <li>Download its JSON key to <code translate="no">./secrets/service-account.json</code>.</li>
+              <li>Share the target folder or shared drive with the service account email address.</li>
+              <li>Give the key path with <code translate="no">--service-account</code>, <code translate="no">SERVICE_ACCOUNT_FILE</code>, or <code translate="no">GOOGLE_APPLICATION_CREDENTIALS</code>.</li>
+            </ol>
+            <pre class="code"><code translate="no">GOOGLE_APPLICATION_CREDENTIALS=./secrets/service-account.json \
+  node-gdrive -l --drive-id &lt;SHARED_DRIVE_ID&gt;</code></pre>
+          </div>
+        </div>
+        <p class="note">Keep <code translate="no">credentials.json</code>, <code translate="no">token.json</code>, and service account keys out of version control. In Docker, mount them at <code translate="no">/app/secrets</code>.</p>
+      </div>
+    </section>
+
+    <section class="band" id="encryption" aria-labelledby="encryption-title">
+      <div class="container band__grid">
+        <div class="band__text">
+          <h2 id="encryption-title">Sealed before it leaves the machine.</h2>
+          <p class="lead">With <code translate="no">--encrypt</code>, each file is encrypted with AES-256-GCM before upload. Google Drive stores only the sealed copy.</p>
+          <ul class="plain">
+            <li>Set the passphrase in <code translate="no">BACKUP_ENCRYPTION_KEY</code>. The command stops if it is empty.</li>
+            <li>Each file gets a random salt and nonce. The key comes from scrypt with N=16384, r=8, p=1.</li>
+            <li>The upload name gets <code translate="no">.enc</code>. Use the same passphrase and <code translate="no">--encrypt</code> to restore.</li>
+            <li>If you lose the passphrase, you lose the backup. Nobody can recover it.</li>
+          </ul>
+        </div>
+        <figure class="layout">
+          <table>
+            <caption>NGDE version 1 file layout</caption>
+            <thead>
+              <tr><th scope="col" class="num">Offset</th><th scope="col" class="num">Bytes</th><th scope="col">Field</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="num">0</td><td class="num">4</td><td><code class="mark" translate="no">NGDE</code> magic</td></tr>
+              <tr><td class="num">4</td><td class="num">1</td><td>Format version, <code translate="no">0x01</code></td></tr>
+              <tr><td class="num">5</td><td class="num">16</td><td>scrypt salt</td></tr>
+              <tr><td class="num">21</td><td class="num">12</td><td>GCM nonce</td></tr>
+              <tr><td class="num">33</td><td class="num">n</td><td>Ciphertext</td></tr>
+              <tr><td class="num">33+n</td><td class="num">16</td><td>GCM authentication tag</td></tr>
+            </tbody>
+          </table>
+          <figcaption>Version 3 and version 4 read and write the same bytes.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="databases" aria-labelledby="db-title">
+      <div class="container">
+        <div class="head-split">
+          <h2 id="db-title">Four database engines.</h2>
+          <p class="lead">Passwords go to the dump tools through the environment or a temporary <code translate="no">0600</code> file, never through arguments.</p>
+        </div>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Database engines">
+          <table class="ledger">
+            <thead>
+              <tr><th scope="col">Engine</th><th scope="col">Select with</th><th scope="col">Method</th><th scope="col">Connection settings</th><th scope="col">Image</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">PostgreSQL</th><td data-label="Select with"><code translate="no">--db postgres</code>, <code translate="no">pg</code>, <code translate="no">postgresql</code></td><td data-label="Method"><code translate="no">pg_dump</code></td><td data-label="Connection settings"><code translate="no">PGHOST</code>, <code translate="no">PGPORT</code>, <code translate="no">PGUSER</code>, <code translate="no">PGPASSWORD</code>, <code translate="no">PGDATABASE</code></td><td data-label="Image"><code translate="no">db</code></td></tr>
+              <tr><th scope="row">MySQL, MariaDB</th><td data-label="Select with"><code translate="no">--db mysql</code>, <code translate="no">mariadb</code>, <code translate="no">-m</code></td><td data-label="Method"><code translate="no">mysqldump</code> or <code translate="no">mariadb-dump</code></td><td data-label="Connection settings"><code translate="no">MYSQL_HOST</code>, <code translate="no">MYSQL_PORT</code>, <code translate="no">MYSQL_USER</code>, <code translate="no">MYSQL_PASSWORD</code>, <code translate="no">MYSQL_DATABASE</code></td><td data-label="Image"><code translate="no">db</code></td></tr>
+              <tr><th scope="row">MongoDB</th><td data-label="Select with"><code translate="no">--db mongodb</code>, <code translate="no">mongo</code></td><td data-label="Method"><code translate="no">mongodump --archive</code></td><td data-label="Connection settings"><code translate="no">MONGODB_URI</code>, or <code translate="no">MONGO_HOST</code>, <code translate="no">MONGO_PORT</code>, <code translate="no">MONGO_USER</code>, <code translate="no">MONGO_PASSWORD</code>, <code translate="no">MONGO_DATABASE</code>, <code translate="no">MONGO_AUTH_DB</code></td><td data-label="Image"><code translate="no">db</code></td></tr>
+              <tr><th scope="row">SQLite</th><td data-label="Select with"><code translate="no">--db sqlite</code>, <code translate="no">sqlite3</code></td><td data-label="Method"><code translate="no">VACUUM INTO</code>, built in</td><td data-label="Connection settings"><code translate="no">SQLITE_PATH</code></td><td data-label="Image"><code translate="no">slim</code> and <code translate="no">db</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note"><code translate="no">--db-url</code> wins over every variable. A matching <code translate="no">DATABASE_URL</code> wins over the host, port, user, and password variables. For MongoDB, <code translate="no">MONGODB_URI</code> wins over <code translate="no">DATABASE_URL</code>.</p>
+      </div>
+    </section>
+
+    <section class="section section--well" id="reference" aria-labelledby="ref-title">
+      <div class="container">
+        <div class="head-split">
+          <h2 id="ref-title">Every flag and variable.</h2>
+          <p class="lead">The same list as <code translate="no">node-gdrive --help</code>, and the default of each variable.</p>
+        </div>
+
+        <h3 class="ref-head" id="flags">Flags</h3>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="flags">
+          <table class="ledger ref">
+            <thead><tr><th scope="col">Flag</th><th scope="col">Value</th><th scope="col">What it does</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><code translate="no">-l</code>, <code translate="no">--list</code></th><td data-label="Value"></td><td>Lists all files and folders.</td></tr>
+              <tr><th scope="row"><code translate="no">-b</code>, <code translate="no">--backup</code></th><td data-label="Value">path or glob</td><td>Uploads files, directories, or globs. Repeatable. Arguments without a flag count as <code translate="no">--backup</code>.</td></tr>
+              <tr><th scope="row"><code translate="no">--download</code></th><td data-label="Value">file ID or name</td><td>Downloads a file from Google Drive.</td></tr>
+              <tr><th scope="row"><code translate="no">-o</code>, <code translate="no">--output</code></th><td data-label="Value">path</td><td>Local path for <code translate="no">--download</code>.</td></tr>
+              <tr><th scope="row"><code translate="no">-z</code>, <code translate="no">--zip</code></th><td data-label="Value">name.zip, optional</td><td>Zips the files before upload.</td></tr>
+              <tr><th scope="row"><code translate="no">-r</code>, <code translate="no">--replace</code></th><td data-label="Value"></td><td>Replaces a file with the same name in the target folder.</td></tr>
+              <tr><th scope="row"><code translate="no">-c</code>, <code translate="no">--create</code></th><td data-label="Value"></td><td>Creates the target folder if it does not exist.</td></tr>
+              <tr><th scope="row"><code translate="no">-f</code>, <code translate="no">--folder</code></th><td data-label="Value">path</td><td>Target folder. Nested paths such as <code translate="no">a/b/c</code> work.</td></tr>
+              <tr><th scope="row"><code translate="no">-d</code>, <code translate="no">--delete</code></th><td data-label="Value">[folder=]duration</td><td>Deletes files older than the duration. Repeatable. Units: <code translate="no">s</code>, <code translate="no">m</code>, <code translate="no">h</code>, <code translate="no">d</code>, <code translate="no">w</code>, <code translate="no">M</code>, <code translate="no">y</code>.</td></tr>
+              <tr><th scope="row"><code translate="no">--keep-last</code></th><td data-label="Value">N</td><td>Keeps the newest N files when <code translate="no">-d</code> deletes.</td></tr>
+              <tr><th scope="row"><code translate="no">--db</code></th><td data-label="Value">engine</td><td>Dumps a database: <code translate="no">postgres</code>, <code translate="no">mysql</code>, <code translate="no">mongodb</code>, or <code translate="no">sqlite</code>.</td></tr>
+              <tr><th scope="row"><code translate="no">--db-url</code></th><td data-label="Value">URI</td><td>Connection URI. The scheme selects the engine. Overrides <code translate="no">DATABASE_URL</code>.</td></tr>
+              <tr><th scope="row"><code translate="no">--db-format</code></th><td data-label="Value">plain, custom, or tar</td><td>PostgreSQL dump format. The default is <code translate="no">plain</code>.</td></tr>
+              <tr><th scope="row"><code translate="no">-m</code>, <code translate="no">--mysql</code></th><td data-label="Value"></td><td>Same as <code translate="no">--db mysql</code>.</td></tr>
+              <tr><th scope="row"><code translate="no">--stdin</code></th><td data-label="Value"></td><td>Uploads standard input. Needs <code translate="no">--name</code>.</td></tr>
+              <tr><th scope="row"><code translate="no">--name</code></th><td data-label="Value">file name</td><td>File name for <code translate="no">--stdin</code> or <code translate="no">--db</code>.</td></tr>
+              <tr><th scope="row"><code translate="no">--encrypt</code></th><td data-label="Value"></td><td>Encrypts uploads and decrypts downloads. Needs <code translate="no">BACKUP_ENCRYPTION_KEY</code>.</td></tr>
+              <tr><th scope="row"><code translate="no">--exclude</code></th><td data-label="Value">glob</td><td>Skips matching files during backup. Repeatable.</td></tr>
+              <tr><th scope="row"><code translate="no">--dry-run</code></th><td data-label="Value"></td><td>Shows uploads or deletions and changes nothing. With <code translate="no">--update</code>, only checks for a release.</td></tr>
+              <tr><th scope="row"><code translate="no">--drive-id</code></th><td data-label="Value">ID</td><td>Uses a shared drive.</td></tr>
+              <tr><th scope="row"><code translate="no">--service-account</code></th><td data-label="Value">path</td><td>Service account JSON key file.</td></tr>
+              <tr><th scope="row"><code translate="no">--json</code></th><td data-label="Value"></td><td>Prints results as JSON and hides log lines.</td></tr>
+              <tr><th scope="row"><code translate="no">-q</code>, <code translate="no">--quiet</code></th><td data-label="Value"></td><td>Hides log lines. Errors still print.</td></tr>
+              <tr><th scope="row"><code translate="no">-u</code>, <code translate="no">--update</code></th><td data-label="Value"></td><td>Replaces the standalone binary with the latest GitHub release.</td></tr>
+              <tr><th scope="row"><code translate="no">-v</code>, <code translate="no">--version</code></th><td data-label="Value"></td><td>Prints the version.</td></tr>
+              <tr><th scope="row"><code translate="no">-h</code>, <code translate="no">--help</code></th><td data-label="Value"></td><td>Prints the usage guide.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="ref-head" id="variables">Environment variables</h3>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="variables">
+          <table class="ledger ref">
+            <thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">What it sets</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><code translate="no">CREDENTIALS_FILE</code></th><td data-label="Default"><code translate="no">./secrets/credentials.json</code></td><td>OAuth client file. The Docker images use <code translate="no">/app/secrets/credentials.json</code>.</td></tr>
+              <tr><th scope="row"><code translate="no">TOKEN_FILE</code></th><td data-label="Default"><code translate="no">./secrets/token.json</code></td><td>OAuth token file. The Docker images use <code translate="no">/app/secrets/token.json</code>.</td></tr>
+              <tr><th scope="row"><code translate="no">SERVICE_ACCOUNT_FILE</code></th><td data-label="Default"></td><td>Service account key. <code translate="no">--service-account</code> overrides it.</td></tr>
+              <tr><th scope="row"><code translate="no">GOOGLE_APPLICATION_CREDENTIALS</code></th><td data-label="Default"></td><td>Service account key, used when <code translate="no">SERVICE_ACCOUNT_FILE</code> is empty.</td></tr>
+              <tr><th scope="row"><code translate="no">BACKUP_ENCRYPTION_KEY</code></th><td data-label="Default"></td><td>Passphrase for <code translate="no">--encrypt</code>.</td></tr>
+              <tr><th scope="row"><code translate="no">DATABASE_URL</code></th><td data-label="Default"></td><td>Connection URI for any engine. The scheme selects the engine when <code translate="no">--db</code> is not set.</td></tr>
+              <tr><th scope="row"><code translate="no">PG*</code>, <code translate="no">MYSQL_*</code>, <code translate="no">MONGO*</code>, <code translate="no">SQLITE_PATH</code></th><td data-label="Default"></td><td>Engine settings. See <a href="#databases">the database table</a>.</td></tr>
+              <tr><th scope="row"><code translate="no">NO_COLOR</code></th><td data-label="Default"></td><td>Turns off colour in the output.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="upgrade" aria-labelledby="upgrade-title">
+      <div class="container upgrade">
+        <h2 id="upgrade-title">Coming from version 3.</h2>
+        <div class="upgrade__body">
+          <p class="lead">Version 3 ran on Node.js. Version 4 is a Go rewrite that keeps the same contract.</p>
+          <ul class="plain">
+            <li>The flags and environment variables are the same.</li>
+            <li>Version 4 reads <code translate="no">token.json</code> files that version 3 wrote.</li>
+            <li>Version 4 decrypts NGDE v1 backups from version 3, and version 3 decrypts backups from version 4.</li>
+            <li>The Docker image names stay <code translate="no">d0whc3r/gdrive</code> and <code translate="no">d0whc3r/gdrive:db</code>.</li>
+            <li>A version 3 standalone binary upgrades in place with <code translate="no">node-gdrive --update</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="colophon">
+    <div class="container">
+      <p class="wordmark">node-gdrive</p>
+      <p>MIT licensed. Source and issues on <a href="https://github.com/d0whc3r/node-gdrive">GitHub</a>. Binaries on <a href="https://github.com/d0whc3r/node-gdrive/releases">GitHub Releases</a>. Images on <a href="https://hub.docker.com/r/d0whc3r/gdrive">Docker Hub</a>. Report a vulnerability through <a href="https://github.com/d0whc3r/node-gdrive/security/advisories/new">a private advisory</a>.</p>
+      <p class="fine">Google Drive is a trademark of Google LLC. This project is not affiliated with Google.</p>
+    </div>
+  </footer>
+
+  <p class="visually-hidden" id="copy-status" role="status" aria-live="polite"></p>
+  <script src="app.js" defer></script>
+</body>
+</html>
