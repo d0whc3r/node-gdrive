@@ -2,6 +2,8 @@
 
 Fast, single-binary **Go** CLI to back up, restore, encrypt, and prune **files and databases (PostgreSQL, MySQL/MariaDB, MongoDB, SQLite)** on **Google Drive**—works via **Docker**, **prebuilt standalone binaries** (Linux, macOS, Windows — `x64` & `arm64`), or `go install`.
 
+Website: <https://d0whc3r.github.io/node-gdrive/>
+
 [![CI](https://img.shields.io/github/actions/workflow/status/d0whc3r/node-gdrive/ci.yml?branch=master&style=flat-square&logo=githubactions&logoColor=white&label=CI)](https://github.com/d0whc3r/node-gdrive/actions/workflows/ci.yml)
 [![Docker Hub](https://img.shields.io/docker/v/d0whc3r/gdrive?style=flat-square&logo=docker&logoColor=white&label=docker)](https://hub.docker.com/r/d0whc3r/gdrive)
 [![Go](https://img.shields.io/badge/Go-1.26+-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev/)
@@ -137,7 +139,7 @@ node-gdrive --download backup.zip.enc -f backups -o ./backup.zip --encrypt
 
 ## CLI Reference
 
-Run `node-gdrive --help` for the full list of options, or see `example.env` for all supported environment variables.
+Run `node-gdrive --help` for the full list of options, or see `example.env` for all supported environment variables. The [website](https://d0whc3r.github.io/node-gdrive/) lists every flag and environment variable.
 
 ## Development
 
@@ -149,7 +151,8 @@ go test -race ./...
 go build -o node-gdrive ./cmd/node-gdrive
 
 # Run live Google Drive integration tests (requires CREDENTIALS_JSON & TOKEN_JSON or ./secrets/*)
-go test -tags=integration -v ./internal/drive
+# WARNING: deletes every file in the Drive account. Use a dedicated test account.
+DELETE_ALL_FILES=true go test -tags=integration -v ./internal/drive
 ```
 
 ## License

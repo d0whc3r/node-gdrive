@@ -28,8 +28,10 @@ go build -trimpath -ldflags="-s -w -X main.version=dev" -o node-gdrive ./cmd/nod
 Live integration tests against Google Drive are gated behind the `integration` build tag so `go test ./...` stays fast and offline:
 
 ```bash
-go test -tags=integration -v ./internal/drive
+DELETE_ALL_FILES=true go test -tags=integration -v ./internal/drive
 ```
+
+The test deletes every file in the Google Drive account of the token and empties its trash. It skips unless `DELETE_ALL_FILES=true` (or `CI=true`) is set. Use a dedicated test account only.
 
 ## Commit Convention
 

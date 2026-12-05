@@ -12,8 +12,7 @@
 
 ## Checklist
 
-- [ ] Tests added or updated (`pnpm test:unit`)
-- [ ] Lint & formatting pass (`pnpm lint && pnpm format:check`)
-- [ ] Typecheck passes (`pnpm typecheck`)
-- [ ] Build passes (`pnpm build:base`)
+- [ ] Tests added or updated (`make test`)
+- [ ] Vet and lint pass (`make vet && make lint`)
+- [ ] Build passes (`make build`)
 - [ ] Documentation updated if user-facing behavior changed
