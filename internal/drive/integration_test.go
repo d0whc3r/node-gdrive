@@ -65,10 +65,12 @@ func TestLiveGDriveIntegration(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
-	client := setupLiveClient(t)
-	if os.Getenv("CI") == "true" || strings.EqualFold(os.Getenv("DELETE_ALL_FILES"), "true") {
-		deleteAll(t, ctx, client)
+	// The test deletes every file in the Drive account and empties the trash, so it runs only on opt-in.
+	if os.Getenv("CI") != "true" && !strings.EqualFold(os.Getenv("DELETE_ALL_FILES"), "true") {
+		t.Skip("set DELETE_ALL_FILES=true to run: this test deletes every file in the Drive account")
 	}
+	client := setupLiveClient(t)
+	deleteAll(t, ctx, client)
 	t.Cleanup(func() {
 		deleteAll(t, context.Background(), client)
 	})
