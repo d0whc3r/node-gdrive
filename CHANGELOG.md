@@ -14,6 +14,17 @@
 
 * add native database backup providers for PostgreSQL, MySQL/MariaDB, MongoDB, and SQLite ([b624896](https://github.com/d0whc3r/node-gdrive/commit/b62489674517b841639275acbc77ab02013df612))
 
+## [4.0.1](https://github.com/d0whc3r/node-gdrive/compare/v4.0.0...v4.0.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ci:** smoke-test the Docker image before publish and build the release tag on manual runs ([dfa32e6](https://github.com/d0whc3r/node-gdrive/commit/dfa32e622210277fff47c14d326706be71469a61))
+* **deps:** update golang.org/x/crypto to v0.60.0 and go-sqlite3 to v0.38.2 ([964264b](https://github.com/d0whc3r/node-gdrive/commit/964264bd097913b6b94a8bb13991076180c5d372))
+* **deps:** update module github.com/cenkalti/backoff/v5 to v7 ([ba78844](https://github.com/d0whc3r/node-gdrive/commit/ba78844a973a4ee361f3bc5b16b4b307be1d7069))
+* **deps:** update module github.com/cenkalti/backoff/v5 to v7 ([43a595a](https://github.com/d0whc3r/node-gdrive/commit/43a595a6cca56c75788c22931c5dc84fe301bb12))
+* **test:** skip destructive Drive integration test unless CI or DELETE_ALL_FILES is set ([8a566c9](https://github.com/d0whc3r/node-gdrive/commit/8a566c905e7f7afd79c6b324eae3976e4e1d2434))
+
 ## [4.0.0](https://github.com/d0whc3r/node-gdrive/compare/v3.7.0...v4.0.0) (2026-11-29)
 
 
