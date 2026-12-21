@@ -2,10 +2,15 @@
 package updater
 
 import (
+	"bufio"
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,6 +21,8 @@ import (
 	"github.com/minio/selfupdate"
 	"golang.org/x/mod/semver"
 )
+
+const maxBinarySize = 200 << 20 // 200 MiB safety cap
 
 // Options configures self-updating against GitHub Releases.
 type Options struct {
@@ -152,10 +159,13 @@ func SelfUpdate(ctx context.Context, opts Options) (Result, error) {
 	}
 
 	downloadURL := fmt.Sprintf("https://github.com/%s/releases/download/%s/%s", opts.Repo, release.TagName, assetName)
+	checksumsURL := fmt.Sprintf("https://github.com/%s/releases/download/%s/checksums.txt", opts.Repo, release.TagName)
 	for _, a := range release.Assets {
 		if a.Name == assetName && a.BrowserDownloadURL != "" {
 			downloadURL = a.BrowserDownloadURL
-			break
+		}
+		if a.Name == "checksums.txt" && a.BrowserDownloadURL != "" {
+			checksumsURL = a.BrowserDownloadURL
 		}
 	}
 
@@ -173,7 +183,11 @@ func SelfUpdate(ctx context.Context, opts Options) (Result, error) {
 	}
 
 	logInfo("%s Updating %s from v%s to v%s...", opts.Tag, opts.BinName, currentVersion, latestVersion)
-	if err := applyBinaryUpdate(ctx, httpClient, downloadURL, execPath, userAgent); err != nil {
+	expectedHash, err := fetchExpectedChecksum(ctx, httpClient, checksumsURL, assetName, userAgent)
+	if err != nil {
+		return Result{}, err
+	}
+	if err := applyBinaryUpdate(ctx, httpClient, downloadURL, assetName, expectedHash, execPath, userAgent); err != nil {
 		return Result{}, err
 	}
 	logInfo("%s Updated successfully to v%s (%s).", opts.Tag, latestVersion, execPath)
@@ -217,7 +231,40 @@ func fetchLatestRelease(ctx context.Context, client *http.Client, apiBase, repo,
 	return rel, nil
 }
 
-func applyBinaryUpdate(ctx context.Context, client *http.Client, downloadURL, targetPath, userAgent string) error {
+func fetchExpectedChecksum(ctx context.Context, client *http.Client, checksumsURL, assetName, userAgent string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, checksumsURL, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", userAgent)
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("download checksums.txt: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("failed to download checksums.txt from %s (%d %s)", checksumsURL, resp.StatusCode, resp.Status)
+	}
+
+	scanner := bufio.NewScanner(resp.Body)
+	for scanner.Scan() {
+		fields := strings.Fields(scanner.Text())
+		if len(fields) >= 2 {
+			name := strings.TrimPrefix(fields[1], "*")
+			if name == assetName {
+				return fields[0], nil
+			}
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return "", fmt.Errorf("read checksums.txt: %w", err)
+	}
+	return "", fmt.Errorf("checksum for %q not found in checksums.txt", assetName)
+}
+
+func applyBinaryUpdate(ctx context.Context, client *http.Client, downloadURL, assetName, expectedHash, targetPath, userAgent string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
 	if err != nil {
 		return err
@@ -234,7 +281,21 @@ func applyBinaryUpdate(ctx context.Context, client *http.Client, downloadURL, ta
 		return fmt.Errorf("failed to download update from %s (%d %s)", downloadURL, resp.StatusCode, resp.Status)
 	}
 
-	if err := selfupdate.Apply(resp.Body, selfupdate.Options{
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBinarySize+1))
+	if err != nil {
+		return fmt.Errorf("read update binary: %w", err)
+	}
+	if len(data) > maxBinarySize {
+		return fmt.Errorf("update binary %s exceeds maximum allowed size", assetName)
+	}
+
+	sum := sha256.Sum256(data)
+	actualHash := hex.EncodeToString(sum[:])
+	if !strings.EqualFold(actualHash, expectedHash) {
+		return fmt.Errorf("checksum mismatch for %s: expected %s, got %s", assetName, expectedHash, actualHash)
+	}
+
+	if err := selfupdate.Apply(bytes.NewReader(data), selfupdate.Options{
 		TargetPath: targetPath,
 		TargetMode: 0o755,
 	}); err != nil {

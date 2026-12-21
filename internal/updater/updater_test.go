@@ -3,7 +3,10 @@ package updater
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -61,15 +64,24 @@ func TestSelfUpdateFlow(t *testing.T) {
 		t.Fatalf("write bin: %v", err)
 	}
 
+	newBin := []byte("new-go-binary")
+	sum := sha256.Sum256(newBin)
+	validHash := hex.EncodeToString(sum[:])
+
 	client := &http.Client{
 		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
-			if strings.HasSuffix(r.URL.Path, "/releases/latest") {
+			switch {
+			case strings.HasSuffix(r.URL.Path, "/releases/latest"):
 				body, _ := json.Marshal(githubRelease{
 					TagName: "v4.1.0",
 					Assets: []githubAsset{
 						{
 							Name:               "node-gdrive-linux-x64",
 							BrowserDownloadURL: "https://example.invalid/download/node-gdrive-linux-x64",
+						},
+						{
+							Name:               "checksums.txt",
+							BrowserDownloadURL: "https://example.invalid/download/checksums.txt",
 						},
 					},
 				})
@@ -78,12 +90,19 @@ func TestSelfUpdateFlow(t *testing.T) {
 					Body:       io.NopCloser(bytes.NewReader(body)),
 					Header:     make(http.Header),
 				}, nil
+			case strings.HasSuffix(r.URL.Path, "/checksums.txt"):
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(strings.NewReader(fmt.Sprintf("%s  node-gdrive-linux-x64\n", validHash))),
+					Header:     make(http.Header),
+				}, nil
+			default:
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(bytes.NewReader(newBin)),
+					Header:     make(http.Header),
+				}, nil
 			}
-			return &http.Response{
-				StatusCode: http.StatusOK,
-				Body:       io.NopCloser(strings.NewReader("new-go-binary")),
-				Header:     make(http.Header),
-			}, nil
 		}),
 	}
 
@@ -128,5 +147,124 @@ func TestSelfUpdateFlow(t *testing.T) {
 	got, _ := os.ReadFile(binPath)
 	if string(got) != "new-go-binary" {
 		t.Fatalf("expected replaced binary content, got %q", got)
+	}
+}
+
+func TestSelfUpdateRejectsBadChecksum(t *testing.T) {
+	dir := t.TempDir()
+	binPath := filepath.Join(dir, "node-gdrive")
+	if err := os.WriteFile(binPath, []byte("original-binary"), 0o755); err != nil {
+		t.Fatalf("write bin: %v", err)
+	}
+
+	client := &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			switch {
+			case strings.HasSuffix(r.URL.Path, "/releases/latest"):
+				body, _ := json.Marshal(githubRelease{
+					TagName: "v4.1.0",
+					Assets: []githubAsset{
+						{
+							Name:               "node-gdrive-linux-x64",
+							BrowserDownloadURL: "https://example.invalid/download/node-gdrive-linux-x64",
+						},
+						{
+							Name:               "checksums.txt",
+							BrowserDownloadURL: "https://example.invalid/download/checksums.txt",
+						},
+					},
+				})
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(bytes.NewReader(body)),
+					Header:     make(http.Header),
+				}, nil
+			case strings.HasSuffix(r.URL.Path, "/checksums.txt"):
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(strings.NewReader("0000000000000000000000000000000000000000000000000000000000000000  node-gdrive-linux-x64\n")),
+					Header:     make(http.Header),
+				}, nil
+			default:
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(strings.NewReader("tampered-binary")),
+					Header:     make(http.Header),
+				}, nil
+			}
+		}),
+	}
+
+	if _, err := SelfUpdate(context.Background(), Options{
+		Repo:           "d0whc3r/node-gdrive",
+		BinName:        "node-gdrive",
+		CurrentVersion: "4.0.0",
+		Tag:            "[node-gdrive]",
+		GOOS:           "linux",
+		GOARCH:         "amd64",
+		ExecPath:       binPath,
+		HTTPClient:     client,
+		APIBaseURL:     "https://api.example.invalid",
+	}); err == nil {
+		t.Fatal("expected checksum mismatch error")
+	}
+
+	got, _ := os.ReadFile(binPath)
+	if string(got) != "original-binary" {
+		t.Fatalf("expected original binary untouched, got %q", got)
+	}
+}
+
+func TestSelfUpdateFailsWhenChecksumsMissing(t *testing.T) {
+	dir := t.TempDir()
+	binPath := filepath.Join(dir, "node-gdrive")
+	if err := os.WriteFile(binPath, []byte("original-binary"), 0o755); err != nil {
+		t.Fatalf("write bin: %v", err)
+	}
+
+	client := &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			if strings.HasSuffix(r.URL.Path, "/releases/latest") {
+				body, _ := json.Marshal(githubRelease{
+					TagName: "v4.1.0",
+					Assets: []githubAsset{
+						{
+							Name:               "node-gdrive-linux-x64",
+							BrowserDownloadURL: "https://example.invalid/download/node-gdrive-linux-x64",
+						},
+					},
+				})
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(bytes.NewReader(body)),
+					Header:     make(http.Header),
+				}, nil
+			}
+			return &http.Response{
+				StatusCode: http.StatusNotFound,
+				Status:     "404 Not Found",
+				Body:       io.NopCloser(bytes.NewReader(nil)),
+				Header:     make(http.Header),
+			}, nil
+		}),
+	}
+
+	if _, err := SelfUpdate(context.Background(), Options{
+		Repo:           "d0whc3r/node-gdrive",
+		BinName:        "node-gdrive",
+		CurrentVersion: "4.0.0",
+		Tag:            "[node-gdrive]",
+		GOOS:           "linux",
+		GOARCH:         "amd64",
+		ExecPath:       binPath,
+		HTTPClient:     client,
+		APIBaseURL:     "https://api.example.invalid",
+	}); err == nil {
+		t.Fatal("expected error when checksums.txt is missing")
+	}
+
+	got, _ := os.ReadFile(binPath)
+	if string(got) != "original-binary" {
+		t.Fatalf("expected original binary untouched, got %q", got)
 	}
 }
