@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/bmatcuk/doublestar/v4 v4.10.7
 	github.com/caarlos0/env/v11 v11.4.2
-	github.com/cenkalti/backoff/v7 v7.0.3
+	github.com/cenkalti/backoff/v7 v7.1.0
 	github.com/fatih/color v1.19.0
 	github.com/minio/selfupdate v0.6.0
 	github.com/ncruces/go-sqlite3 v0.39.0
